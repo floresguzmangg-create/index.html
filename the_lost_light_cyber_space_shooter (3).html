@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Lost Light - Cyber Space Shooter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #03030c;
+            overflow: hidden;
+            user-select: none;
+        }
+        .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .neon-text-blue {
+            text-shadow: 0 0 5px #00f3ff, 0 0 15px #00f3ff, 0 0 30px #00f3ff;
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 5px #ff007f, 0 0 15px #ff007f, 0 0 30px #ff007f;
+        }
+        .neon-border-blue {
+            box-shadow: 0 0 10px #00f3ff, inset 0 0 10px #00f3ff;
+            border-color: #00f3ff;
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 10px #ff007f, inset 0 0 10px #ff007f;
+            border-color: #ff007f;
+        }
+        .neon-btn {
+            transition: all 0.3s ease;
+        }
+        .neon-btn:hover {
+            box-shadow: 0 0 20px #00f3ff, inset 0 0 5px #00f3ff;
+            text-shadow: 0 0 5px #00f3ff;
+            background-color: rgba(0, 243, 255, 0.2);
+        }
+        .neon-btn-pink:hover {
+            box-shadow: 0 0 20px #ff007f, inset 0 0 5px #ff007f;
+            text-shadow: 0 0 5px #ff007f;
+            background-color: rgba(255, 0, 127, 0.2);
+        }
+        /* Ocultar barra de scroll */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between text-white relative">
+
+    <!-- CANVAS PARA EL JUEGO Y EL ESPACIO -->
+    <canvas id="gameCanvas" class="absolute top-0 left-0 w-full h-full z-0"></canvas>
+
+    <!-- INTERFAZ DE USUARIO (GUI) -->
+    <div id="uiContainer" class="absolute inset-0 z-10 flex flex-col justify-between pointer-events-none">
+        
+        <!-- HEADER / TOP BAR -->
+        <header class="p-4 flex justify-between items-center w-full bg-gradient-to-b from-black/80 to-transparent">
+            <!-- Vidas y puntuación -->
+            <div class="flex items-center space-x-6 pointer-events-auto">
+                <div class="flex items-center space-x-2">
+                    <span class="orbitron text-xs text-cyan-400 tracking-wider font-bold" data-translate="lives">VIDAS:</span>
+                    <div id="livesContainer" class="flex space-x-1 text-pink-500 text-xl filter drop-shadow-[0_0_5px_rgba(255,0,127,1)]">
+                        <!-- Corazones cargados dinámicamente -->
+                        ⚡⚡⚡⚡
+                    </div>
+                </div>
+                <div>
+                    <span class="orbitron text-xs text-cyan-400 tracking-wider font-bold" data-translate="score">PUNTUACIÓN:</span>
+                    <span id="scoreVal" class="orbitron text-md text-white font-bold ml-1 filter drop-shadow-[0_0_5px_#fff]">0</span>
+                </div>
+            </div>
+
+            <!-- Nivel actual e idioma/música rápido -->
+            <div class="flex items-center space-x-4 pointer-events-auto">
+                <div class="bg-black/60 border border-cyan-500/30 px-3 py-1 rounded text-xs orbitron flex items-center gap-2">
+                    <span class="text-cyan-400" data-translate="level">NIVEL:</span>
+                    <span id="currentLevelVal" class="text-white font-bold">1</span>
+                </div>
+                <button id="audioToggleBtn" class="bg-black/60 border border-pink-500/30 hover:border-pink-500/70 p-2 rounded text-pink-400 text-sm transition-all">
+                    🔊 SFX/BGM
+                </button>
+            </div>
+        </header>
+
+        <!-- PANEL CENTRAL (ZONA DE PREGUNTAS Y DIÁLOGOS DE ENTRADA) -->
+        <div class="flex-grow flex flex-col items-center justify-start mt-4 px-4">
+            <!-- Caja de pregunta flotante -->
+            <div id="questionBox" class="w-full max-w-2xl bg-black/85 border-2 border-cyan-400 rounded-lg p-4 pointer-events-auto text-center hidden transform scale-95 transition-all duration-300">
+                <div class="text-xs orbitron text-cyan-400 tracking-widest uppercase mb-1" id="questionCategory">PRESENT CONTINUOUS</div>
+                <h2 id="questionText" class="text-lg md:text-xl font-bold tracking-wide text-white mb-2"></h2>
+                
+                <!-- Opciones de respuesta para el jefe final o ayuda visual -->
+                <div id="optionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3 hidden">
+                    <!-- Botones de opciones para el Nivel 4 -->
+                </div>
+
+                <!-- Temporizador para el Nivel 4 (Jefe) -->
+                <div id="bossTimerContainer" class="w-full bg-slate-800 h-2 rounded-full overflow-hidden mt-3 hidden border border-pink-500/30">
+                    <div id="bossTimerBar" class="bg-gradient-to-r from-pink-500 to-red-500 h-full w-full transition-all duration-100 ease-linear"></div>
+                </div>
+            </div>
+
+            <!-- Pantalla de inicio (Menú Principal) -->
+            <div id="mainMenu" class="my-auto pointer-events-auto flex flex-col items-center justify-center text-center p-6 bg-black/80 rounded-xl border-2 border-cyan-500 neon-border-blue max-w-lg w-full animate-fade-in relative z-20">
+                <div class="relative mb-4">
+                    <h1 class="orbitron text-4xl md:text-5xl font-black tracking-widest text-cyan-400 uppercase neon-text-blue animate-pulse">
+                        The Lost Light
+                    </h1>
+                    <span class="text-xs font-bold tracking-widest text-pink-500 orbitron block mt-1 neon-text-pink">CYBERNETIC GRAMMAR SHOOTER</span>
+                </div>
+
+                <p class="text-gray-300 text-xs md:text-sm mb-4 max-w-sm" data-translate="tagline">
+                    Navega por el ciberespacio, dispara a la respuesta gramatical correcta y destruye al virus maestro del lenguaje.
+                </p>
+
+                <!-- Selección de Idioma -->
+                <div class="flex items-center space-x-3 mb-6 bg-slate-900/60 p-1.5 rounded-lg border border-cyan-500/20 pointer-events-auto">
+                    <span class="text-xs text-cyan-400 orbitron animate-pulse" data-translate="language">IDIOMA:</span>
+                    <button id="langEsBtn" class="px-3 py-1 rounded bg-cyan-500 text-black font-bold text-xs transition-all cursor-pointer">ESPAÑOL</button>
+                    <button id="langEnBtn" class="px-3 py-1 rounded bg-slate-800 text-white hover:bg-slate-700 font-bold text-xs transition-all cursor-pointer">ENGLISH</button>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="flex flex-col space-y-2 w-full pointer-events-auto">
+                    <button id="startGameBtn" class="w-full py-3 bg-transparent border-2 border-cyan-400 text-cyan-400 rounded-lg orbitron font-bold tracking-widest neon-btn text-lg cursor-pointer">
+                        INICIAR MISIÓN
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal de Siguiente Nivel / Transición -->
+            <div id="transitionPanel" class="my-auto pointer-events-auto hidden flex flex-col items-center justify-center p-8 bg-slate-950/95 rounded-xl border border-cyan-500 neon-border-blue max-w-md w-full text-center">
+                <div class="orbitron text-xs text-pink-500 tracking-widest font-bold mb-1" id="transitionSub">SISTEMA REINICIADO</div>
+                <h2 class="orbitron text-2xl md:text-3xl font-black text-cyan-400 neon-text-blue mb-4" id="transitionTitle">NIVEL COMPLETADO</h2>
+                <p class="text-gray-300 text-sm md:text-base mb-6" id="transitionDesc">Has purificado el nodo del lenguaje con éxito.</p>
+                <button id="startNextLevelBtn" class="w-full py-3 bg-cyan-500 text-black rounded-lg font-bold hover:bg-cyan-400 transition-all text-sm orbitron tracking-wider cursor-pointer">
+                    SIGUIENTE NODO
+                </button>
+            </div>
+
+            <!-- Modal de Fin de Juego (Victoria o Derrota) -->
+            <div id="gameOverPanel" class="my-auto pointer-events-auto hidden flex flex-col items-center justify-center p-8 bg-slate-950/95 rounded-xl border border-red-500 neon-border-pink max-w-md w-full text-center">
+                <h2 class="orbitron text-3xl md:text-4xl font-black text-pink-500 neon-text-pink mb-2" id="goTitle">FIN DEL JUEGO</h2>
+                <div class="orbitron text-xs text-cyan-400 tracking-widest font-bold mb-4" id="goSubtitle">CONEXIÓN PERDIDA</div>
+                <p class="text-gray-300 text-sm mb-6" id="goDesc">Tu nave fue destruida por anomalías gramaticales.</p>
+                <div class="w-full bg-slate-900 p-3 rounded border border-slate-700 mb-6">
+                    <span class="text-xs text-slate-400 block" data-translate="final_score">PUNTUACIÓN FINAL</span>
+                    <span id="goScore" class="orbitron text-2xl font-bold text-white">0000</span>
+                </div>
+                <button id="restartGameBtn" class="w-full py-3 bg-pink-600 text-white rounded-lg font-bold hover:bg-pink-500 transition-all text-sm orbitron tracking-wider cursor-pointer">
+                    VOLVER A INTENTAR
+                </button>
+            </div>
+
+        </div>
+
+        <!-- CONTROLES MÓVILES EN PANTALLA (Invisibles en PC) -->
+        <footer id="mobileControls" class="p-4 flex justify-between items-center w-full pointer-events-auto lg:hidden">
+            <div class="text-slate-500 text-xs text-center w-full py-1 bg-black/40 rounded border border-slate-800" data-translate="mobile_tip">
+                * Arrastra de lado a lado para moverte. Toca para disparar. *
+            </div>
+        </footer>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA Y AUDIO -->
+    <script>
+        // CONFIGURACIÓN DE IDIOMA Y TRADUCCIÓN
+        const translations = {
+            es: {
+                lives: "VIDAS:",
+                score: "PUNTUACIÓN:",
+                level: "NIVEL:",
+                tagline: "Navega por el ciberespacio, dispara a la respuesta gramatical correcta y destruye al virus maestro del lenguaje.",
+                language: "IDIOMA:",
+                mobile_tip: "* Arrastra horizontalmente para moverte. Toca para disparar. *",
+                level_complete_sub: "SISTEMA PURIFICADO",
+                level_complete_title: "CONEXIÓN ESTABLECIDA",
+                level_complete_desc: "Has corregido la base de datos de este sector de la red interestelar.",
+                btn_next: "SIGUIENTE NODO",
+                btn_victory: "SISTEMA RESTAURADO",
+                victory_title: "¡VICTORIA TOTAL!",
+                victory_desc: "El Lost Light ha sido salvado de la degradación lingüística cibernética. ¡Eres un maestro de la gramática!",
+                loss_title: "SISTEMA APAGADO",
+                loss_desc: "Tu nave se ha desintegrado en el hiperespacio sintáctico.",
+                btn_retry: "VOLVER A INTENTAR",
+                final_score: "PUNTUACIÓN FINAL",
+                speed_alert: "¡SISTEMA ACELERADO! +25% VELOCIDAD"
+            },
+            en: {
+                lives: "LIVES:",
+                score: "SCORE:",
+                level: "LEVEL:",
+                tagline: "Navigate through cyberspace, shoot the correct grammatical answer, and destroy the master language virus.",
+                language: "LANGUAGE:",
+                mobile_tip: "* Drag horizontally to move. Tap to shoot. *",
+                level_complete_sub: "SYSTEM PURIFIED",
+                level_complete_title: "CONNECTION STABLE",
+                level_complete_desc: "You successfully corrected the database of this sector of the interstellar net.",
+                btn_next: "NEXT NODE",
+                btn_victory: "RESTORE SYSTEM",
+                victory_title: "TOTAL VICTORY!",
+                victory_desc: "The Lost Light has been saved from cybernetic linguistic degradation. You are a grammar master!",
+                loss_title: "SYSTEM OFFLINE",
+                loss_desc: "Your ship has disintegrated in the syntactic space.",
+                btn_retry: "TRY AGAIN",
+                final_score: "FINAL SCORE",
+                speed_alert: "SYSTEM ACCELERATED! +25% SPEED"
+            }
+        };
+
+        let currentLang = 'es';
+
+        function updateLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (translations[lang][key]) {
+                    el.innerText = translations[lang][key];
+                }
+            });
+            
+            // Actualizar botones de idioma activos
+            if (lang === 'es') {
+                document.getElementById('langEsBtn').className = 'px-3 py-1 rounded bg-cyan-500 text-black font-bold text-xs transition-all cursor-pointer';
+                document.getElementById('langEnBtn').className = 'px-3 py-1 rounded bg-slate-800 text-white hover:bg-slate-700 font-bold text-xs transition-all cursor-pointer';
+            } else {
+                document.getElementById('langEsBtn').className = 'px-3 py-1 rounded bg-slate-800 text-white hover:bg-slate-700 font-bold text-xs transition-all cursor-pointer';
+                document.getElementById('langEnBtn').className = 'px-3 py-1 rounded bg-cyan-500 text-black font-bold text-xs transition-all cursor-pointer';
+            }
+        }
+
+        // CONTROLADOR DE AUDIO DE SINTETIZADOR NATIVO (Web Audio API)
+        class CyberAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.bgmInterval = null;
+                this.tempo = 120;
+                this.beatCount = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    this.startBGM();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (!this.enabled && this.ctx) {
+                    this.ctx.suspend();
+                } else if (this.enabled && this.ctx) {
+                    this.ctx.resume();
+                }
+                return this.enabled;
+            }
+
+            playShoot() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playHit() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            }
+
+            playCorrect() {
+                if (!this.enabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Arpegio victorioso
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+                notes.forEach((freq, index) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + index * 0.08);
+                    gain.gain.setValueAtTime(0.12, now + index * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + index * 0.08 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + index * 0.08);
+                    osc.stop(now + index * 0.08 + 0.25);
+                });
+            }
+
+            playExplode() {
+                if (!this.enabled || !this.ctx) return;
+                // Ruido simulado con frecuencias bajas
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + 0.45);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.5);
+            }
+
+            startBGM() {
+                if (this.bgmInterval) clearInterval(this.bgmInterval);
+                
+                // Sintetizador de acompañamiento Synthwave minimalista
+                this.bgmInterval = setInterval(() => {
+                    if (!this.enabled || !this.ctx) return;
+                    
+                    const now = this.ctx.currentTime;
+                    // Patrón de bajo cyberpunk repetitivo
+                    const baseNotes = [110.00, 110.00, 82.41, 82.41, 98.00, 98.00, 87.31, 87.31]; // A2, E2, G2, F2
+                    const note = baseNotes[this.beatCount % baseNotes.length];
+                    
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(note, now);
+                    
+                    // Filtro para un sonido más "cyberpunk retro"
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(350, now);
+                    
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                    
+                    // Añadir un sintetizador agudo aleatorio de vez en cuando (armonía)
+                    if (this.beatCount % 4 === 0) {
+                        const leadNotes = [220.00, 261.63, 329.63, 392.00, 440.00];
+                        const leadNote = leadNotes[Math.floor(Math.random() * leadNotes.length)];
+                        
+                        const leadOsc = this.ctx.createOscillator();
+                        const leadGain = this.ctx.createGain();
+                        
+                        leadOsc.type = 'triangle';
+                        leadOsc.frequency.setValueAtTime(leadNote, now);
+                        
+                        leadGain.gain.setValueAtTime(0.03, now);
+                        leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                        
+                        leadOsc.connect(leadGain);
+                        leadGain.connect(this.ctx.destination);
+                        
+                        leadOsc.start(now);
+                        leadOsc.stop(now + 0.5);
+                    }
+                    
+                    this.beatCount++;
+                }, 250); // 120 BPM aproximado
+            }
+        }
+
+        const audio = new CyberAudio();
+
+        // BASE DE PREGUNTAS (Inglés con explicaciones e interfaz bilingüe)
+        const levelsQuestions = {
+            1: {
+                category: "PRESENT CONTINUOUS",
+                color: "#00f3ff",
+                items: [
+                    { q: "She ___ (watch) a movie right now.", a: "is watching", options: ["is watching", "watches", "watching", "are watching"] },
+                    { q: "They ___ (not run) in the virtual park.", a: "are not running", options: ["are not running", "is not running", "not running", "don't run"] },
+                    { q: "We ___ (play) cyberchess at the moment.", a: "are playing", options: ["are playing", "is playing", "plays", "playing"] },
+                    { q: "___ you ___ (read) the digital manual?", a: "Are/reading", options: ["Are/reading", "Is/reading", "Do/read", "Are/read"] }
+                ]
+            },
+            2: {
+                category: "COMPARATIVES & SUPERLATIVES",
+                color: "#d946ef",
+                items: [
+                    { q: "The quantum computer is ___ (fast) than the laptop.", a: "faster", options: ["faster", "more fast", "fastest", "the fastest"] },
+                    { q: "This is the ___ (dangerous) cyber virus of all.", a: "most dangerous", options: ["most dangerous", "more dangerous", "dangerousest", "the more dangerous"] },
+                    { q: "A neon ship is ___ (good) than an old rocket.", a: "better", options: ["better", "gooder", "best", "the better"] },
+                    { q: "Cyberpunk City is the ___ (bright) place in the solar system.", a: "brightest", options: ["brightest", "brighter", "most bright", "brightestest"] }
+                ]
+            },
+            3: {
+                category: "PREPOSITIONS OF PLACE",
+                color: "#10b981",
+                items: [
+                    { q: "The core database is located ___ the virtual tower.", a: "inside", options: ["inside", "under", "between", "on"] },
+                    { q: "The enemy ship popped up ___ the screen.", a: "on", options: ["on", "at", "into", "under"] },
+                    { q: "Navigate ___ the two laser barriers.", a: "between", options: ["between", "among", "over", "at"] },
+                    { q: "The escape portal is right ___ you! Don't miss it.", a: "in front of", options: ["in front of", "on", "under", "between"] }
+                ]
+            },
+            4: {
+                category: "BOSS SECTOR - MIXED DATABASE",
+                color: "#f43f5e",
+                items: [
+                    { q: "Look! The Hacker Boss ___ (hack) our system now!", a: "is hacking", options: ["is hacking", "are hacking", "hacks", "has hacked"] },
+                    { q: "My shield is ___ (weak) than your laser cannon.", a: "weaker", options: ["weaker", "weakest", "more weak", "as weak"] },
+                    { q: "The hyperdrive engine is ___ the back of our spaceship.", a: "at", options: ["at", "inside", "under", "between"] },
+                    { q: "You are fighting the ___ (bad) virus in history!", a: "worst", options: ["worst", "worse", "baddest", "most bad"] },
+                    { q: "Wait, the AI ___ (not sleep) today.", a: "is not sleeping", options: ["is not sleeping", "doesn't sleep", "not sleeping", "is sleeping"] },
+                    { q: "The repair drone is flying ___ the primary and secondary cores.", a: "between", options: ["between", "on", "through", "next to"] },
+                    { q: "Is this engine ___ (fast) than the old warp drive?", a: "faster", options: ["faster", "more fast", "fastest", "the fastest"] }
+                ]
+            }
+        };
+
+        // VARIABLES DE JUEGO (ESTADO)
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = 'menu'; // menu, playing, transitioned, gameover, win
+        let level = 1;
+        let score = 0;
+        let lives = 4;
+        let levelSpeedMultiplier = 1.0; // Multiplicador de velocidad progresivo al acertar respuestas
+        let speedAlertTimer = 0; // Temporizador para mostrar advertencia de aceleración en pantalla
+        
+        let player = {
+            x: 0,
+            y: 0,
+            w: 40,
+            h: 40,
+            speed: 7, // Velocidad horizontal optimizada
+            targetX: 0,
+            isDragging: false
+        };
+
+        let bullets = [];
+        let enemies = [];
+        let particles = [];
+        let stars = [];
+        let keys = {};
+        
+        // Control de preguntas
+        let currentQuestionIndex = 0;
+        let activeQuestion = null;
+        let boss = null;
+        let bossTimeRemaining = 5.0; // 5.0 segundos de tiempo de reacción con el Boss
+        let bossTimerInterval = null;
+
+        // Redimensionar Canvas adaptable
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // Forzar posición Y fija del jugador en la parte inferior (85% del alto de la pantalla)
+            player.y = canvas.height * 0.85;
+
+            if (gameState === 'menu' || gameState === 'gameover') {
+                player.x = canvas.width / 2;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ESTRECHAS CYBERPUNK (Fondo dinámico)
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 120; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    speed: Math.random() * 3 + 1,
+                    color: i % 2 === 0 ? 'rgba(0, 243, 255, 0.4)' : 'rgba(255, 0, 127, 0.4)'
+                });
+            }
+        }
+        initStars();
+
+        // GESTIÓN DE PARTÍCULAS (Efecto cyber explosivo)
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 25; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    size: Math.random() * 3 + 1,
+                    color: color || '#ff007f',
+                    alpha: 1,
+                    decay: Math.random() * 0.02 + 0.015
+                });
+            }
+            audio.playExplode();
+        }
+
+        // CARGA DE PREGUNTA NUEVA
+        function loadNextQuestion() {
+            const levelData = levelsQuestions[level];
+            
+            // Verificar si el nivel se ha completado
+            if (currentQuestionIndex >= levelData.items.length) {
+                if (level < 4) {
+                    triggerTransition();
+                } else {
+                    triggerVictory();
+                }
+                return;
+            }
+
+            activeQuestion = levelData.items[currentQuestionIndex];
+            
+            // Mostrar interfaz de pregunta
+            const questionBox = document.getElementById('questionBox');
+            const qCategory = document.getElementById('questionCategory');
+            const qText = document.getElementById('questionText');
+            const optionsContainer = document.getElementById('optionsContainer');
+            const timerContainer = document.getElementById('bossTimerContainer');
+
+            qCategory.innerText = levelData.category;
+            qCategory.style.color = levelData.color;
+            questionBox.style.borderColor = levelData.color;
+            qText.innerText = activeQuestion.q;
+            
+            // Si es nivel normal, creamos enemigos flotantes con las respuestas
+            if (level < 4) {
+                optionsContainer.classList.add('hidden');
+                timerContainer.classList.add('hidden');
+                spawnEnemiesForQuestion(activeQuestion);
+            } else {
+                // Modo Boss: El boss permanece en pantalla y las opciones se eligen desde interfaz tactil/click
+                optionsContainer.classList.remove('hidden');
+                timerContainer.classList.remove('hidden');
+                setupBossInterface(activeQuestion);
+            }
+
+            questionBox.classList.remove('hidden', 'scale-95');
+            questionBox.classList.add('scale-100');
+        }
+
+        // CREAR ENEMIGOS PARA NIVEL NORMAL (1-3)
+        function spawnEnemiesForQuestion(question) {
+            enemies = [];
+            // Mezclamos opciones de forma aleatoria
+            const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+            
+            // Repartir en el ancho de la pantalla
+            const total = shuffledOptions.length;
+            const spacing = canvas.width / (total + 1);
+
+            shuffledOptions.forEach((optionText, index) => {
+                const isCorrect = (optionText === question.a);
+                // Velocidad base afectada por el multiplicador progresivo al acertar respuestas
+                const baseSpeed = Math.random() * 0.4 + 0.6;
+                enemies.push({
+                    x: spacing * (index + 1),
+                    y: -50 - (Math.random() * 80),
+                    w: 60,
+                    h: 50,
+                    text: optionText,
+                    isCorrect: isCorrect,
+                    speed: baseSpeed * levelSpeedMultiplier,
+                    pulse: Math.random() * Math.PI,
+                    color: levelsQuestions[level].color,
+                    hitPoints: 1
+                });
+            });
+        }
+
+        // DISEÑO DEL LOGO Y COMPONENTES DEL BOSS EN NIVEL 4
+        function setupBossInterface(question) {
+            // El Boss está en pantalla
+            if (!boss) {
+                boss = {
+                    x: canvas.width / 2,
+                    y: 150,
+                    w: 120,
+                    h: 100,
+                    hp: 5,
+                    maxHp: 5,
+                    pulse: 0,
+                    color: '#f43f5e'
+                };
+            }
+
+            const optionsContainer = document.getElementById('optionsContainer');
+            optionsContainer.innerHTML = '';
+            
+            // Mezclamos las opciones del Jefe dinámicamente para que sean variadas en orden de aparición
+            const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+            
+            // Creamos los botones de opción múltiple
+            shuffledOptions.forEach(optionText => {
+                const btn = document.createElement('button');
+                btn.className = "py-2 px-4 rounded border border-rose-500 bg-slate-950/90 text-white font-semibold text-sm hover:bg-rose-500/20 active:bg-rose-500/40 transition-all pointer-events-auto orbitron cursor-pointer";
+                btn.innerText = optionText;
+                btn.onclick = (e) => {
+                    e.stopPropagation(); // Evitar que el clic cause un disparo accidental
+                    selectBossOption(optionText);
+                };
+                optionsContainer.appendChild(btn);
+            });
+
+            // Reiniciar y arrancar temporizador de 5 segundos (solicitado)
+            bossTimeRemaining = 5.0;
+            const timerBar = document.getElementById('bossTimerBar');
+            timerBar.style.width = '100%';
+            
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+            
+            bossTimerInterval = setInterval(() => {
+                bossTimeRemaining -= 0.1;
+                // Calculado dinámicamente con el nuevo límite de 5 segundos
+                const percent = Math.max(0, (bossTimeRemaining / 5.0) * 100);
+                timerBar.style.width = `${percent}%`;
+
+                if (bossTimeRemaining <= 0) {
+                    clearInterval(bossTimerInterval);
+                    handleBossTimeout();
+                }
+            }, 100);
+        }
+
+        // El usuario se queda sin tiempo con el boss (5 Segundos)
+        function handleBossTimeout() {
+            lives--;
+            updateLivesUI();
+            createExplosion(player.x, player.y, '#f43f5e');
+            audio.playHit();
+            
+            if (lives <= 0) {
+                triggerGameOver();
+            } else {
+                // Siguiente pregunta del jefe
+                currentQuestionIndex++;
+                loadNextQuestion();
+            }
+        }
+
+        // Selección de opción del Jefe
+        function selectBossOption(selectedText) {
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+            
+            if (selectedText === activeQuestion.a) {
+                // CORRECTO
+                score += 200;
+                document.getElementById('scoreVal').innerText = score;
+                createExplosion(boss.x, boss.y, '#10b981');
+                audio.playCorrect();
+                
+                if (boss) {
+                    boss.hp -= 1;
+                }
+            } else {
+                // INCORRECTO: Daño al jugador
+                lives--;
+                updateLivesUI();
+                createExplosion(player.x, player.y, '#ef4444');
+                audio.playHit();
+            }
+
+            if (lives <= 0) {
+                triggerGameOver();
+                return;
+            }
+
+            // Siguiente pregunta del jefe
+            currentQuestionIndex++;
+            setTimeout(() => {
+                loadNextQuestion();
+            }, 800);
+        }
+
+        // CONFIGURAR LAS VIDAS
+        function updateLivesUI() {
+            const livesContainer = document.getElementById('livesContainer');
+            let hearts = "";
+            for (let i = 0; i < lives; i++) {
+                hearts += "⚡"; 
+            }
+            livesContainer.innerHTML = hearts;
+        }
+
+        // LÓGICA DE DISPARO TOTALMENTE MANUAL
+        let shootCooldown = 0; 
+        
+        function playerShoot() {
+            if (gameState !== 'playing') return;
+            if (level === 4) return; // En el nivel del boss no se disparan balas manuales normales
+            if (shootCooldown > 0) return; 
+
+            bullets.push({
+                x: player.x,
+                y: player.y - player.h / 2,
+                speed: 11,
+                color: '#00f3ff'
+            });
+            audio.playShoot();
+            shootCooldown = 200; 
+        }
+
+        // CONTROLADORES DE EVENTO / TECLADO
+        window.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            
+            // Disparo MANUAL con barra espaciadora
+            if (e.key === ' ' || e.code === 'Space') {
+                e.preventDefault(); 
+                playerShoot();
+            }
+            
+            // Evitar desplazamiento de página con teclas direccionales
+            if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+        
+        window.addEventListener('keyup', e => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        // Eventos de movimiento de puntero táctil o mouse (SÓLO MOVIMIENTO HORIZONTAL)
+        function handlePointerMove(clientX) {
+            if (gameState !== 'playing') return;
+            player.targetX = clientX;
+            player.isDragging = true;
+        }
+
+        window.addEventListener('mousemove', e => {
+            if (player.isDragging || gameState === 'playing') {
+                handlePointerMove(e.clientX);
+            }
+        });
+
+        // DISPARO MANUAL CON CLIC IZQUIERDO
+        canvas.addEventListener('mousedown', e => {
+            if (gameState === 'playing') {
+                player.isDragging = true;
+                handlePointerMove(e.clientX);
+                playerShoot(); 
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            player.isDragging = false;
+        });
+
+        // Eventos móviles optimizados (SÓLO MOVIMIENTO HORIZONTAL)
+        canvas.addEventListener('touchmove', e => {
+            if (gameState === 'playing' && e.touches.length > 0) {
+                handlePointerMove(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchstart', e => {
+            if (gameState === 'playing' && e.touches.length > 0) {
+                player.isDragging = true;
+                handlePointerMove(e.touches[0].clientX);
+                playerShoot(); 
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', () => {
+            player.isDragging = false;
+        });
+
+        // BUCLE PRINCIPAL (Game Loop)
+        let lastTime = 0;
+
+        function update(time) {
+            const delta = time - lastTime;
+            lastTime = time;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Reducir temporizador de recarga de disparo manual
+            if (shootCooldown > 0) {
+                shootCooldown -= delta;
+            }
+
+            // 1. Dibujar y mover estrellas
+            stars.forEach(star => {
+                star.y += star.speed;
+                if (star.y > canvas.height) {
+                    star.y = 0;
+                    star.x = Math.random() * canvas.width;
+                }
+                ctx.fillStyle = star.color;
+                ctx.fillRect(star.x, star.y, star.size, star.size);
+            });
+
+            if (gameState === 'playing') {
+                // 2. Controlar la nave del jugador (BLOQUEADO ESTRICTAMENTE EN Y)
+                if (player.isDragging) {
+                    player.x += (player.targetX - player.x) * 0.18;
+                } else {
+                    if (keys['arrowleft'] || keys['a']) player.x -= player.speed;
+                    if (keys['arrowright'] || keys['d']) player.x += player.speed;
+                }
+
+                // Fijar siempre el Y constante
+                player.y = canvas.height * 0.85;
+
+                // Limitar eje X únicamente
+                player.x = Math.max(player.w / 2, Math.min(canvas.width - player.w / 2, player.x));
+
+                // 3. Mover y dIbujaar balas láser manuales
+                bullets.forEach((b, index) => {
+                    b.y -= b.speed;
+                    if (b.y < 0) {
+                        bullets.splice(index, 1);
+                        return;
+                    }
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = b.color;
+                    ctx.fillStyle = b.color;
+                    ctx.fillRect(b.x - 2, b.y, 4, 15);
+                    ctx.shadowBlur = 0;
+                });
+
+                // 4. Mover y dibujar enemigos (Nivel 1-3)
+                if (level < 4) {
+                    for (let i = enemies.length - 1; i >= 0; i--) {
+                        const e = enemies[i];
+                        e.pulse += 0.03;
+                        
+                        // Movimiento descendente
+                        e.y += e.speed;
+                        e.x += Math.sin(e.pulse) * 0.5;
+
+                        // Si supera la línea inferior de la nave del jugador, resta vida
+                        if (e.y > player.y + 15) {
+                            lives--;
+                            updateLivesUI();
+                            audio.playHit();
+                            
+                            // Efecto de explosión de advertencia en el borde inferior
+                            createExplosion(e.x, canvas.height - 20, '#f43f5e');
+
+                            // Efecto de advertencia en pantalla
+                            document.getElementById('questionBox').classList.add('bg-rose-950/90', 'border-rose-400');
+                            setTimeout(() => {
+                                document.getElementById('questionBox').classList.remove('bg-rose-950/90', 'border-rose-400');
+                            }, 400);
+
+                            // Reubicar enemigo arriba para que la pregunta siga siendo resoluble
+                            e.y = -50 - (Math.random() * 80);
+                            e.x = Math.random() * (canvas.width - 100) + 50;
+
+                            if (lives <= 0) {
+                                triggerGameOver();
+                                break;
+                            }
+                            continue;
+                        }
+
+                        // Colisión bala con enemigo
+                        for (let j = bullets.length - 1; j >= 0; j--) {
+                            const b = bullets[j];
+                            if (b.x > e.x - e.w / 2 && b.x < e.x + e.w / 2 &&
+                                b.y > e.y - e.h / 2 && b.y < e.y + e.h / 2) {
+                                
+                                bullets.splice(j, 1);
+                                e.hitPoints--;
+
+                                if (e.hitPoints <= 0) {
+                                    createExplosion(e.x, e.y, e.color);
+                                    
+                                    // Evaluar respuesta
+                                    if (e.isCorrect) {
+                                        score += 100;
+                                        document.getElementById('scoreVal').innerText = score;
+                                        audio.playCorrect();
+
+                                        // Aumentar la velocidad de los enemigos en el nivel al responder correctamente (+25% de velocidad)
+                                        levelSpeedMultiplier += 0.25;
+                                        speedAlertTimer = 1500; // Activar el banner de alerta de velocidad durante 1.5 segundos
+                                        
+                                        document.getElementById('questionBox').classList.add('bg-emerald-950/90', 'border-emerald-400');
+                                        setTimeout(() => {
+                                            document.getElementById('questionBox').classList.remove('bg-emerald-950/90', 'border-emerald-400');
+                                        }, 400);
+
+                                        currentQuestionIndex++;
+                                        loadNextQuestion();
+                                    } else {
+                                        lives--;
+                                        updateLivesUI();
+                                        audio.playHit();
+                                        
+                                        document.getElementById('questionBox').classList.add('bg-rose-950/90', 'border-rose-400');
+                                        setTimeout(() => {
+                                            document.getElementById('questionBox').classList.remove('bg-rose-950/90', 'border-rose-400');
+                                        }, 400);
+
+                                        if (lives <= 0) {
+                                            triggerGameOver();
+                                        } else {
+                                            // Reposicionar el resto de enemigos para seguir jugando la ronda
+                                            spawnEnemiesForQuestion(activeQuestion);
+                                        }
+                                    }
+                                    break; 
+                                }
+                            }
+                        }
+
+                        // Colisión nave enemiga directa con jugador (cuerpo a cuerpo)
+                        if (e.x > player.x - player.w && e.x < player.x + player.w &&
+                            e.y > player.y - player.h && e.y < player.y + player.h) {
+                            
+                            createExplosion(e.x, e.y, e.color);
+                            
+                            // Reubicar enemigo
+                            e.y = -50 - (Math.random() * 80);
+                            e.x = Math.random() * (canvas.width - 100) + 50;
+                            
+                            lives--;
+                            updateLivesUI();
+                            audio.playHit();
+                            
+                            if (lives <= 0) {
+                                triggerGameOver();
+                                break;
+                            }
+                        }
+
+                        // Dibujar Nave Enemiga Cyber
+                        ctx.save();
+                        ctx.translate(e.x, e.y);
+                        
+                        ctx.shadowBlur = 15;
+                        ctx.shadowColor = e.color;
+                        ctx.strokeStyle = e.color;
+                        ctx.lineWidth = 2;
+                        ctx.fillStyle = "rgba(3, 3, 12, 0.85)";
+
+                        ctx.beginPath();
+                        ctx.moveTo(0, e.h / 2);
+                        ctx.lineTo(-e.w / 2, -e.h / 4);
+                        ctx.lineTo(-e.w / 4, -e.h / 2);
+                        ctx.lineTo(e.w / 4, -e.h / 2);
+                        ctx.lineTo(e.w / 2, -e.h / 4);
+                        ctx.closePath();
+                        ctx.stroke();
+                        ctx.fill();
+
+                        // Dibujar texto de la opción gramatical
+                        ctx.shadowBlur = 5;
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 13px Orbitron';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(e.text, 0, 0);
+
+                        ctx.restore();
+                    }
+                }
+
+                // 5. Dibujar y Mover al Jefe (Nivel 4)
+                if (level === 4 && boss) {
+                    boss.pulse += 0.02;
+                    boss.y = 120 + Math.sin(boss.pulse) * 15;
+                    boss.x = (canvas.width / 2) + Math.cos(boss.pulse * 0.7) * (canvas.width * 0.15);
+
+                    ctx.save();
+                    ctx.translate(boss.x, boss.y);
+                    
+                    ctx.shadowBlur = 25;
+                    ctx.shadowColor = boss.color;
+                    ctx.strokeStyle = boss.color;
+                    ctx.lineWidth = 3;
+                    ctx.fillStyle = "rgba(5, 5, 20, 0.9)";
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, boss.h / 2);
+                    ctx.lineTo(-boss.w / 2, -boss.h / 3);
+                    ctx.lineTo(-boss.w / 3, -boss.h / 2);
+                    ctx.lineTo(-boss.w / 6, -boss.h / 4);
+                    ctx.lineTo(0, -boss.h / 2);
+                    ctx.lineTo(boss.w / 6, -boss.h / 4);
+                    ctx.lineTo(boss.w / 3, -boss.h / 2);
+                    ctx.lineTo(boss.w / 2, -boss.h / 3);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 15 + Math.sin(boss.pulse * 3) * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ff007f';
+                    ctx.shadowColor = '#ff007f';
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 11px Orbitron';
+                    ctx.textAlign = 'center';
+                    ctx.fillText("GRAMMAR VIRUS PROTOTYPE", 0, 35);
+
+                    ctx.restore();
+                }
+
+                // 6. Dibujar Nave del Jugador
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#00f3ff';
+                ctx.fillStyle = Math.random() > 0.5 ? '#ff007f' : '#00f3ff';
+                ctx.beginPath();
+                ctx.moveTo(-10, player.h / 2);
+                ctx.lineTo(0, player.h / 2 + (Math.random() * 15 + 10));
+                ctx.lineTo(10, player.h / 2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#00f3ff';
+                ctx.lineWidth = 2.5;
+                ctx.fillStyle = 'rgba(3, 3, 12, 0.9)';
+                ctx.shadowBlur = 10;
+
+                ctx.beginPath();
+                ctx.moveTo(0, -player.h / 2);
+                ctx.lineTo(-player.w / 2, player.h / 3);
+                ctx.lineTo(-player.w / 4, player.h / 2);
+                ctx.lineTo(player.w / 4, player.h / 2);
+                ctx.lineTo(player.w / 2, player.h / 3);
+                ctx.closePath();
+                ctx.stroke();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(0, -player.h / 3);
+                ctx.lineTo(-7, player.h / 6);
+                ctx.lineTo(7, player.h / 6);
+                ctx.closePath();
+                ctx.fillStyle = '#ff007f';
+                ctx.shadowColor = '#ff007f';
+                ctx.fill();
+
+                ctx.restore();
+                
+                // Banner de notificación de incremento de velocidad en pantalla
+                if (speedAlertTimer > 0) {
+                    speedAlertTimer -= delta;
+                    ctx.save();
+                    ctx.font = "bold 18px Orbitron";
+                    ctx.fillStyle = "rgba(255, 0, 127, " + Math.min(1, speedAlertTimer / 400) + ")";
+                    ctx.textAlign = "center";
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = "#ff007f";
+                    ctx.fillText(translations[currentLang].speed_alert, canvas.width / 2, canvas.height * 0.35);
+                    ctx.restore();
+                }
+            }
+
+            // 7. Procesar y dibujar partículas
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                
+                if (p.alpha <= 0) {
+                    particles.splice(index, 1);
+                    return;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            requestAnimationFrame(update);
+        }
+
+        // FUNCIONES DE CONTROL DE ESTADO DE JUEGO
+        function startGame() {
+            audio.init();
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('transitionPanel').classList.add('hidden');
+            document.getElementById('gameOverPanel').classList.add('hidden');
+            
+            level = 1; // Arranca siempre en el sector inicial (Nivel 1) de forma fija
+            score = 0;
+            lives = 4;
+            levelSpeedMultiplier = 1.0; // Resetear multiplicador de velocidad al iniciar partida
+            speedAlertTimer = 0;
+            currentQuestionIndex = 0;
+            bullets = [];
+            enemies = [];
+            particles = [];
+            boss = null;
+            
+            document.getElementById('scoreVal').innerText = score;
+            document.getElementById('currentLevelVal').innerText = level;
+            updateLivesUI();
+            
+            // Posicionar nave horizontalmente centrada y verticalmente fija en la parte inferior
+            player.x = canvas.width / 2;
+            player.y = canvas.height * 0.85;
+            player.targetX = player.x;
+            
+            gameState = 'playing';
+            loadNextQuestion();
+        }
+
+        function triggerTransition() {
+            gameState = 'transitioned';
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+            
+            document.getElementById('questionBox').classList.add('hidden');
+            
+            const transitionPanel = document.getElementById('transitionPanel');
+            const sub = document.getElementById('transitionSub');
+            const title = document.getElementById('transitionTitle');
+            const desc = document.getElementById('transitionDesc');
+            const nextBtn = document.getElementById('startNextLevelBtn');
+
+            sub.innerText = translations[currentLang].level_complete_sub;
+            title.innerText = `${translations[currentLang].level_complete_title} (L${level})`;
+            desc.innerText = translations[currentLang].level_complete_desc;
+            nextBtn.innerText = translations[currentLang].btn_next;
+
+            transitionPanel.classList.remove('hidden');
+        }
+
+        function startNextLevel() {
+            level++;
+            levelSpeedMultiplier = 1.0; // Resetear multiplicador progresivo al cambiar de nodo de red
+            speedAlertTimer = 0;
+            document.getElementById('currentLevelVal').innerText = level;
+            currentQuestionIndex = 0;
+            bullets = [];
+            enemies = [];
+            
+            document.getElementById('transitionPanel').classList.add('hidden');
+            gameState = 'playing';
+            loadNextQuestion();
+        }
+
+        // CONTROLADOR DE VICTORIA
+        function triggerVictory() {
+            gameState = 'win';
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+            document.getElementById('questionBox').classList.add('hidden');
+
+            const goPanel = document.getElementById('gameOverPanel');
+            const goTitle = document.getElementById('goTitle');
+            const goSub = document.getElementById('goSubtitle');
+            const goDesc = document.getElementById('goDesc');
+            const restartBtn = document.getElementById('restartGameBtn');
+
+            goPanel.style.borderColor = "#00f3ff";
+            goPanel.className = goPanel.className.replace('border-red-500', 'border-cyan-500').replace('neon-border-pink', 'neon-border-blue');
+            goTitle.innerText = translations[currentLang].victory_title;
+            goTitle.style.color = "#00f3ff";
+            goTitle.className = goTitle.className.replace('text-pink-500', 'text-cyan-400').replace('neon-text-pink', 'neon-text-blue');
+            goSub.innerText = "COGNITIVE SYNAPSE RESTORED";
+            goDesc.innerText = translations[currentLang].victory_desc;
+            
+            document.getElementById('goScore').innerText = score;
+            restartBtn.innerText = translations[currentLang].btn_victory;
+            
+            goPanel.classList.remove('hidden');
+        }
+
+        // CONTROLADOR DE DERROTA
+        function triggerGameOver() {
+            gameState = 'gameover';
+            if (bossTimerInterval) clearInterval(bossTimerInterval);
+            document.getElementById('questionBox').classList.add('hidden');
+
+            const goPanel = document.getElementById('gameOverPanel');
+            const goTitle = document.getElementById('goTitle');
+            const goSub = document.getElementById('goSubtitle');
+            const goDesc = document.getElementById('goDesc');
+            const restartBtn = document.getElementById('restartGameBtn');
+
+            goPanel.style.borderColor = "#f43f5e";
+            goPanel.className = goPanel.className.replace('border-cyan-500', 'border-red-500').replace('neon-border-blue', 'neon-border-pink');
+            goTitle.innerText = translations[currentLang].loss_title;
+            goTitle.style.color = "#f43f5e";
+            goTitle.className = goTitle.className.replace('text-cyan-400', 'text-pink-500').replace('neon-text-blue', 'neon-text-pink');
+            goSub.innerText = "CONEXIÓN INTERRUMPIDA";
+            goDesc.innerText = translations[currentLang].loss_desc;
+
+            document.getElementById('goScore').innerText = score;
+            restartBtn.innerText = translations[currentLang].btn_retry;
+
+            goPanel.classList.remove('hidden');
+        }
+
+        // BINDING DE BOTONES Y MENÚS
+        document.getElementById('startGameBtn').addEventListener('click', startGame);
+        document.getElementById('startNextLevelBtn').addEventListener('click', startNextLevel);
+        
+        document.getElementById('restartGameBtn').addEventListener('click', () => {
+            document.getElementById('gameOverPanel').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+        });
+
+        document.getElementById('langEsBtn').addEventListener('click', () => updateLanguage('es'));
+        document.getElementById('langEnBtn').addEventListener('click', () => updateLanguage('en'));
+
+        document.getElementById('audioToggleBtn').addEventListener('click', () => {
+            audio.init();
+            const isEnabled = audio.toggle();
+            const btn = document.getElementById('audioToggleBtn');
+            if (isEnabled) {
+                btn.classList.remove('opacity-50');
+                btn.innerText = "🔊 SFX/BGM";
+            } else {
+                btn.classList.add('opacity-50');
+                btn.innerText = "🔇 SFX/BGM";
+            }
+        });
+
+        // INICIAR LOOP DE RENDERIZADO
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>
